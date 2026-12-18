@@ -387,6 +387,40 @@ jobs:
         working-directory: packages/settlement
         run: npm run ci
 
+  payment-pacts-rehearsals:
+    name: Payment Pacts Recovery Rehearsals (PACT-155)
+    runs-on: ubuntu-24.04
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js (.nvmrc)
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+
+      - name: Cache npm dependencies
+        uses: actions/cache@v4
+        with:
+          path: ~/.npm
+          key: ${{ runner.os }}-settlement-node-${{ hashFiles('package-lock.json') }}
+          restore-keys: |
+            ${{ runner.os }}-settlement-node-
+
+      - name: Install settlement workspace dependencies
+        run: npm ci -w packages/settlement --include-workspace-root=false
+
+      - name: Typecheck and build settlement
+        working-directory: packages/settlement
+        run: npm run typecheck && npm run build
+
+      - name: Verify destructive recovery rehearsals and evidence (PACT-155)
+        run: |
+          node tests/payment-pacts/rehearse.mjs check --file tests/payment-pacts/rehearsals/rehearsal-evidence.json
+          node --test tests/payment-pacts/rehearse.test.mjs
+          node --test deploy/payment-pacts/recovery.test.mjs
+
   frontend-tests:
     name: Frontend Tests (Module Federation)
     runs-on: ubuntu-24.04
